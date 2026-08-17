@@ -1,0 +1,102 @@
+-- ================================================
+-- GUI Menu Setup (Display UI Menu)
+-- ================================================
+
+local ScreenGui = Instance.new("ScreenGui")
+local MainFrame = Instance.new("Frame")
+local TitleLabel = Instance.new("TextLabel")
+local SoftAimButton = Instance.new("TextButton")
+
+-- ScreenGui Settings
+ScreenGui.Name = "VipMenuGui"
+ScreenGui.Parent = game.Players.LocalPlayer:WaitForChild("PlayerGui")
+ScreenGui.ResetOnSpawn = false
+
+-- Main Frame Settings
+MainFrame.Name = "MainFrame"
+MainFrame.Parent = ScreenGui
+MainFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+MainFrame.BorderSizePixel = 0
+MainFrame.Position = UDim2.new(0.35, 0, 0.3, 0)
+MainFrame.Size = UDim2.new(0, 250, 0, 180)
+MainFrame.Active = true
+MainFrame.Draggable = true -- Allows the menu to be dragged across the screen
+
+-- Title Settings
+TitleLabel.Name = "TitleLabel"
+TitleLabel.Parent = MainFrame
+TitleLabel.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+TitleLabel.Size = UDim2.new(1, 0, 0, 40)
+TitleLabel.Font = Enum.Font.SourceSansBold
+TitleLabel.Text = "VIP HUB (ROBUX ONLY)"
+TitleLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+TitleLabel.TextSize = 18.000
+
+-- Soft Lock Toggle Button Settings
+SoftAimButton.Name = "SoftAimButton"
+SoftAimButton.Parent = MainFrame
+SoftAimButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+SoftAimButton.Position = UDim2.new(0.1, 0, 0.35, 0)
+SoftAimButton.Size = UDim2.new(0.8, 0, 0, 45)
+SoftAimButton.Font = Enum.Font.SourceSans
+SoftAimButton.Text = "Soft Lock Head: OFF"
+SoftAimButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+SoftAimButton.TextSize = 16.000
+
+-- ================================================
+-- Soft Aim Logic / Camera Interpolation
+-- ================================================
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+local isEnabled = false
+local Smoothness = 0.15 -- Smoothness intensity (lower value = subtle assist)
+
+-- Function to find the target head closest to the screen center
+local function GetClosestHead()
+    local ClosestHead = nil
+    local ShortestDistance = math.huge
+    local MousePos = Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character and player.Character:FindFirstChild("Head") then
+            local Head = player.Character.Head
+            local ScreenPos, IsOnScreen = Camera:WorldToViewportPoint(Head.Position)
+            
+            if IsOnScreen then
+                local Distance = (Vector2.new(ScreenPos.X, ScreenPos.Y) - MousePos).Magnitude
+                if Distance < ShortestDistance then
+                    ShortestDistance = Distance
+                    ClosestHead = Head
+                end
+            end
+        end
+    end
+    return ClosestHead
+end
+
+-- Active tracking loop (Uses CFrame:Lerp for natural camera smoothing)
+RunService.RenderStepped:Connect(function()
+    if isEnabled then
+        local TargetHead = GetClosestHead()
+        if TargetHead then
+            local TargetCFrame = CFrame.new(Camera.CFrame.Position, TargetHead.Position)
+            Camera.CFrame = Camera.CFrame:Lerp(TargetCFrame, Smoothness)
+        end
+    end
+end)
+
+-- Button Toggle Listener
+SoftAimButton.MouseButton1Click:Connect(function()
+    isEnabled = not isEnabled
+    if isEnabled then
+        SoftAimButton.Text = "Soft Lock Head: ON"
+        SoftAimButton.BackgroundColor3 = Color3.fromRGB(0, 170, 0)
+    else
+        SoftAimButton.Text = "Soft Lock Head: OFF"
+        SoftAimButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+    end
+end)
